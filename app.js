@@ -1,7 +1,7 @@
 import { config } from './config.js';
 import { printLabel } from './label.js?v=printer-only';
 import { makeCutout, prepareImageFile, toDataUrl } from './photo.js?v=heic-upload';
-import { loadEntries, saveEntry, canManageEntry, manageEntry, shared, invalidConfig } from './store.js?v=story-actions';
+import { loadEntries, saveEntry, canManageEntry, canEditEntry, verifyOperatorBrowser, manageEntry, shared, invalidConfig } from './store.js?v=operator-browser';
 import { element, floatHeart, wordsScene } from './scenes.js?v=article-labels';
 
 const examples = [
@@ -51,9 +51,21 @@ function showStoryView() {
   storyEdit.hidden = true;
   storyDelete.hidden = true;
   storyBody.hidden = false;
-  storyActions.hidden = !canManageEntry(activeStory);
+  updateStoryActions();
   storyStatus.textContent = '';
 }
+
+function updateStoryActions() {
+  editStoryButton.hidden = !canEditEntry(activeStory);
+  deleteStoryButton.hidden = !canManageEntry(activeStory);
+  storyActions.hidden = editStoryButton.hidden && deleteStoryButton.hidden;
+}
+
+verifyOperatorBrowser().then(() => {
+  if (storyDialog.open && storyEdit.hidden && storyDelete.hidden) updateStoryActions();
+}).catch(() => {
+  // Participants can still use their existing ownership tokens.
+});
 
 function openStory(entry) {
   activeStory = entry;
@@ -132,10 +144,12 @@ async function submitStoryChange(event, removeEntry) {
       storyStatus.textContent = '수정했어요.';
       editStoryButton.focus();
     }
-  } catch {
+  } catch (error) {
     storyStatus.textContent = removeEntry
       ? '기록을 삭제하지 못했어요. 다시 시도해주세요.'
-      : '기록을 수정하지 못했어요. 다시 시도해주세요.';
+      : error.message === '운영자 브라우저 등록을 확인해주세요.'
+        ? error.message
+        : '기록을 수정하지 못했어요. 다시 시도해주세요.';
   } finally {
     managingStory = false;
     for (const control of controls) control.disabled = false;

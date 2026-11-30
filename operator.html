@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dear My (?) 운영자 브라우저</title>
+  <link rel="stylesheet" href="./style.css?v=story-pencil">
+  <script type="module" src="./operator.js?v=1"></script>
+</head>
+<body>
+  <main class="desk">
+    <h1>운영자 브라우저 등록</h1>
+    <p id="operator-status" role="status"></p>
+    <button id="operator-generate" type="button" hidden>이 브라우저 등록하기</button>
+    <section id="operator-setup" hidden>
+      <p>아래 SQL을 Supabase SQL Editor에서 실행한 뒤 등록을 확인하세요.</p>
+      <label>등록용 SQL<textarea id="operator-sql" readonly rows="5"></textarea></label>
+      <button id="operator-verify" type="button">등록 확인</button>
+    </section>
+    <p><a href="./">아카이브 열기</a></p>
+  </main>
+</body>
+</html>

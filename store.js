@@ -6,6 +6,37 @@ export const invalidConfig = Boolean(config.supabaseUrl) !== Boolean(config.publ
 
 const storageKey = 'dear-my-archive-records-v1';
 
+const operatorKey = 'dear-my-operator-browser';
+let operatorVerified = false;
+
+export function readOperatorToken() {
+  try {
+    return localStorage.getItem(operatorKey);
+  } catch {
+    return null;
+  }
+}
+
+export function registerOperatorBrowser() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  localStorage.setItem(operatorKey, token);
+  return token;
+}
+
+export async function verifyOperatorBrowser() {
+  operatorVerified = false;
+  const token = readOperatorToken();
+  if (!token || !shared || invalidConfig) return false;
+  const response = await rpc('dear_my_verify_operator', { browser_token: token });
+  operatorVerified = await response.json() === true && token === readOperatorToken();
+  return operatorVerified;
+}
+
+export function canEditEntry(entry) {
+  return canManageEntry(entry) || (!entry.example && operatorVerified);
+}
+
 const ownerTokenKey = id => 'dear-my-entry-owner:' + id;
 
 function readOwnerToken(id) {
@@ -25,7 +56,8 @@ function readLocalEntries() {
 }
 
 export async function manageEntry(entry, removeEntry = false) {
-  if (!canManageEntry(entry)) throw new Error('이 기록을 관리할 권한이 없어요.');
+  const authorized = removeEntry ? canManageEntry(entry) : canEditEntry(entry);
+  if (!authorized) throw new Error('이 기록을 관리할 권한이 없어요.');
   if (!shared) {
     const records = readLocalEntries();
     if (!records.some(record => record.id === entry.id)) throw new Error('기록을 찾을 수 없어요.');
@@ -34,6 +66,19 @@ export async function manageEntry(entry, removeEntry = false) {
       : records.map(record => record.id === entry.id ? entry : record);
     localStorage.setItem(storageKey, JSON.stringify(updated));
     return;
+  }
+
+  if (!removeEntry && operatorVerified) {
+    const response = await rpc('dear_my_edit_as_operator', {
+      browser_token: readOperatorToken(),
+      entry_id: entry.id,
+      entry_name: entry.name,
+      entry_duration: entry.duration,
+      entry_story: entry.story,
+    });
+    if (await response.json() === true) return;
+    operatorVerified = false;
+    if (!canManageEntry(entry)) throw new Error('운영자 브라우저 등록을 확인해주세요.');
   }
 
   const args = {
