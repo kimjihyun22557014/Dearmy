@@ -309,33 +309,44 @@ textarea { display: block; resize: vertical; line-height: 1.45; }
 }
 
 #print-label { display: none; }
-@page archive-label {
-  size: 50mm 30mm;
-  margin: 2mm;
+@page archive-sticker {
+  size: auto;
+  margin: 0;
 }
 @media print {
   html:has(body.printing-label), body.printing-label { min-width: 0; }
   body.printing-label > :not(#print-label) { display: none !important; }
   body.printing-label > #print-label {
     display: block;
-    page: archive-label;
+    page: archive-sticker;
+    box-sizing: border-box;
+    width: 120mm;
+    max-width: calc(100% - 20mm);
+    min-height: 24mm;
+    margin: 10mm;
+    padding: 3.5mm 4mm;
+    border: .2mm solid #b9b9b9;
     color: #111;
-    font-size: 7pt;
+    background: #fff;
+    font-size: 11pt;
     font-weight: 700;
-    line-height: 1.35;
+    line-height: 1.34;
+    letter-spacing: -.025em;
     overflow-wrap: anywhere;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   #print-label h3 {
-    margin: 0 0 1.2mm;
-    font-size: 6pt;
+    margin: 0 0 2mm;
+    font-size: 7.5pt;
     break-after: avoid;
   }
-  #print-label p { margin: 0; white-space: pre-line; orphans: 1; widows: 1; }
+  #print-label p { margin: 0; white-space: normal; }
   #print-label img {
-    width: 1.65em;
+    width: 1.55em;
     height: 1.25em;
-    vertical-align: -.25em;
+    vertical-align: -.32em;
     object-fit: contain;
-    filter: grayscale(1);
   }
 }
