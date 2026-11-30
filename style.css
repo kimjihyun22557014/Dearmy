@@ -247,7 +247,7 @@ dialog .bar button { min-width: 34px; }
 .label-actions button {
   gap: .35em;
   min-height: 44px;
-  font-size: clamp(.875rem, 1.5vw, 1.05rem);
+  font-size: clamp(.75rem, 1.35vw, .9375rem);
   font-weight: 700;
   letter-spacing: -.025em;
 }
