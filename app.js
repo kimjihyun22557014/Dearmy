@@ -321,49 +321,80 @@ if (fromScrollRefresh) {
   window.history.replaceState(window.history.state, '', currentUrl);
 }
 
+const refreshStatus = get('refresh-status');
+const desk = scene.closest('.desk');
 let refreshing = false;
+
+function showPull(progress) {
+  const offset = Math.min(progress, 1.2) * 52;
+  desk.style.setProperty('--pull-offset', offset + 'px');
+  const message = progress === 0 ? ''
+    : refreshing ? '새로고침 중이에요'
+    : progress >= 1 ? '놓으면 새로고침돼요'
+    : '당겨서 새로고침';
+  refreshStatus.classList.toggle('is-visible', progress >= .3);
+  if (refreshStatus.textContent !== message) refreshStatus.textContent = message;
+}
+
 function refreshFromTop() {
   if (refreshing) return;
   refreshing = true;
-  const url = new URL(window.location.href);
-  url.searchParams.set(scrollRefreshParam, '1');
-  window.history.replaceState(window.history.state, '', url);
-  window.location.reload();
+  showPull(1);
+  window.setTimeout(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set(scrollRefreshParam, '1');
+    window.history.replaceState(window.history.state, '', url);
+    window.location.reload();
+  }, 480);
+}
+
+function resetPull() {
+  if (!refreshing) showPull(0);
 }
 
 let touchStart;
 let pullDistance = 0;
 window.addEventListener('touchstart', event => {
+  if (refreshing) return;
   pullDistance = 0;
   touchStart = window.scrollY <= 0 && event.touches.length === 1 && !event.target.closest?.('dialog')
     ? event.touches[0]
     : undefined;
 }, { passive: true });
 window.addEventListener('touchmove', event => {
-  if (!touchStart) return;
+  if (!touchStart || refreshing) return;
   if (event.touches.length !== 1 || window.scrollY > 0) {
     touchStart = undefined;
+    resetPull();
     return;
   }
   const touch = event.touches[0];
   const distance = touch.clientY - touchStart.clientY;
   if (distance <= Math.abs(touch.clientX - touchStart.clientX)) {
     touchStart = undefined;
+    resetPull();
     return;
   }
   pullDistance = distance;
+  showPull(pullDistance / 85);
   if (event.cancelable) event.preventDefault();
 }, { passive: false });
 window.addEventListener('touchend', () => {
   if (touchStart && pullDistance >= 85) refreshFromTop();
+  else if (touchStart) resetPull();
   touchStart = undefined;
 }, { passive: true });
-window.addEventListener('touchcancel', () => { touchStart = undefined; }, { passive: true });
+window.addEventListener('touchcancel', () => {
+  if (touchStart) resetPull();
+  touchStart = undefined;
+}, { passive: true });
 
 let lastWheel = -Infinity;
 let wheelPull = 0;
 let wheelStartedAtTop = false;
+let wheelReset;
 window.addEventListener('wheel', event => {
+  if (refreshing || touchStart) return;
   if (event.timeStamp - lastWheel > 180) {
     wheelPull = 0;
     wheelStartedAtTop = window.scrollY <= 0;
@@ -371,12 +402,19 @@ window.addEventListener('wheel', event => {
   lastWheel = event.timeStamp;
   if (window.scrollY > 0 || event.deltaY >= 0 || event.ctrlKey || event.target.closest?.('dialog')) {
     wheelStartedAtTop = false;
+    resetPull();
     return;
   }
   if (!wheelStartedAtTop || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
   const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
   wheelPull += Math.min(-event.deltaY * unit, 70);
-  if (wheelPull >= 120) refreshFromTop();
+  window.clearTimeout(wheelReset);
+  if (wheelPull >= 120) {
+    refreshFromTop();
+  } else {
+    showPull(wheelPull / 120);
+    wheelReset = window.setTimeout(resetPull, 180);
+  }
 }, { passive: true });
 
 const welcome = get('welcome');
