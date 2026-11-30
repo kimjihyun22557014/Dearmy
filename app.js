@@ -151,12 +151,15 @@ function makeLabelActions(entry) {
   actions.setAttribute('aria-label', entry.name + ' 라벨');
   const status = element('span', 'label-status');
   status.setAttribute('role', 'status');
-  const definitions = [['PNG', 'PNG 저장'], ['🖨️', '라벨 인쇄']];
+  const definitions = [['PNG', 'PNG 저장'], ['', '라벨 인쇄']];
   const controls = definitions.map(([symbol, label], index) => {
     const control = element('button', 'primary', symbol);
     control.type = 'button';
     control.title = label;
     control.setAttribute('aria-label', label);
+    if (index === 1) {
+      control.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7zM17 11h1"/></svg>';
+    }
     control.addEventListener('click', async () => {
       if (preparingLabel) return;
       preparingLabel = true;
