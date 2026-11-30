@@ -43,17 +43,29 @@ export function downloadLabel(entry, dataUrl) {
   link.remove();
 }
 
-export async function printLabel(dataUrl) {
+export async function printLabel(article) {
   const sheet = document.getElementById('print-label');
-  sheet.src = dataUrl;
-  await sheet.decode();
+  const heading = article.querySelector('h3').cloneNode(true);
+  const story = article.querySelector('p').cloneNode(true);
+  for (const object of story.querySelectorAll('.inline-object')) {
+    const photo = object.querySelector('img');
+    photo.alt = '';
+    photo.loading = 'eager';
+    object.replaceWith(photo);
+  }
+
   const cleanup = () => {
     document.body.classList.remove('printing-label');
-    sheet.removeAttribute('src');
+    sheet.replaceChildren();
   };
-  window.addEventListener('afterprint', cleanup, { once: true });
-  document.body.classList.add('printing-label');
+  sheet.replaceChildren(heading, story);
   try {
+    await Promise.all([
+      ...Array.from(story.querySelectorAll('img'), photo => photo.decode()),
+      document.fonts.load('700 9px Pretendard', heading.textContent + story.textContent),
+    ]);
+    window.addEventListener('afterprint', cleanup, { once: true });
+    document.body.classList.add('printing-label');
     window.print();
   } catch (error) {
     window.removeEventListener('afterprint', cleanup);

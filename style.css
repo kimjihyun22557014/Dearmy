@@ -311,15 +311,31 @@ textarea { display: block; resize: vertical; line-height: 1.45; }
 #print-label { display: none; }
 @page archive-label {
   size: 50mm 30mm;
-  margin: 0;
+  margin: 2mm;
 }
 @media print {
-  body.printing-label { min-width: 0; }
+  html:has(body.printing-label), body.printing-label { min-width: 0; }
   body.printing-label > :not(#print-label) { display: none !important; }
   body.printing-label > #print-label {
     display: block;
-    width: 50mm;
-    height: 30mm;
     page: archive-label;
+    color: #111;
+    font-size: 7pt;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  #print-label h3 {
+    margin: 0 0 1.2mm;
+    font-size: 6pt;
+    break-after: avoid;
+  }
+  #print-label p { margin: 0; white-space: pre-line; orphans: 1; widows: 1; }
+  #print-label img {
+    width: 1.65em;
+    height: 1.25em;
+    vertical-align: -.25em;
+    object-fit: contain;
+    filter: grayscale(1);
   }
 }

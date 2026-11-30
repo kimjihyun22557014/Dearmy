@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { makeLabel, downloadLabel, printLabel } from './label.js?v=archive-label';
+import { makeLabel, downloadLabel, printLabel } from './label.js?v=full-story-print';
 import { makeCutout, prepareImageFile, toDataUrl } from './photo.js?v=heic-upload';
 import { loadEntries, saveEntry, canManageEntry, manageEntry, shared, invalidConfig } from './store.js?v=story-actions';
 import { element, floatHeart, wordsScene } from './scenes.js?v=article-labels';
@@ -173,10 +173,12 @@ function makeLabelActions(entry) {
       controls.forEach(button => { button.disabled = true; });
       status.textContent = '';
       try {
-        const image = await makeLabel(entry);
-        if (!actions.isConnected) return;
-        if (index === 0) downloadLabel(entry, image);
-        else await printLabel(image);
+        if (index === 0) {
+          const image = await makeLabel(entry);
+          if (actions.isConnected) downloadLabel(entry, image);
+        } else {
+          await printLabel(actions.closest('.word-entry'));
+        }
       } catch {
         status.textContent = '라벨을 만들지 못했어요. 다시 시도해주세요.';
       } finally {
