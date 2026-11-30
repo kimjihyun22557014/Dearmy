@@ -299,21 +299,23 @@ textarea { display: block; resize: vertical; line-height: 1.45; }
 }
 
 #print-label { display: none; }
-@page archive-sticker {
-  size: auto;
-  margin: 0;
-}
 @media print {
-  html:has(body.printing-label), body.printing-label { min-width: 0; }
+  html:has(body.printing-label), body.printing-label {
+    width: auto;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: visible;
+  }
+  body.printing-label { padding: 10mm; }
   body.printing-label > :not(#print-label) { display: none !important; }
   body.printing-label > #print-label {
     display: block;
-    page: archive-sticker;
     box-sizing: border-box;
     width: 120mm;
-    max-width: calc(100% - 20mm);
+    max-width: 100%;
     min-height: 24mm;
-    margin: 10mm;
+    margin: 0;
     padding: 3.5mm 4mm;
     border: .2mm solid #b9b9b9;
     color: #111;

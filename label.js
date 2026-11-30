@@ -54,7 +54,12 @@ export async function printLabel(article) {
     object.replaceWith(photo);
   }
 
+  // Apply page margins only when printing an individual sticker.
+  const pageRules = document.createElement('style');
+  pageRules.media = 'print';
+  pageRules.textContent = '@page { size: auto; margin: 0; }';
   const cleanup = () => {
+    pageRules.remove();
     document.body.classList.remove('printing-label');
     sheet.replaceChildren();
   };
@@ -65,6 +70,7 @@ export async function printLabel(article) {
       document.fonts.load('700 9px Pretendard', heading.textContent + story.textContent),
     ]);
     window.addEventListener('afterprint', cleanup, { once: true });
+    document.head.append(pageRules);
     document.body.classList.add('printing-label');
     window.print();
   } catch (error) {

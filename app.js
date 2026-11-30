@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { makeLabel, downloadLabel, printLabel } from './label.js?v=full-story-print';
+import { makeLabel, downloadLabel, printLabel } from './label.js?v=single-sticker-page';
 import { makeCutout, prepareImageFile, toDataUrl } from './photo.js?v=heic-upload';
 import { loadEntries, saveEntry, canManageEntry, manageEntry, shared, invalidConfig } from './store.js?v=story-actions';
 import { element, floatHeart, wordsScene } from './scenes.js?v=article-labels';
