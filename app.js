@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { makeLabel, downloadLabel, printLabel } from './label.js?v=single-sticker-page';
+import { printLabel } from './label.js?v=printer-only';
 import { makeCutout, prepareImageFile, toDataUrl } from './photo.js?v=heic-upload';
 import { loadEntries, saveEntry, canManageEntry, manageEntry, shared, invalidConfig } from './store.js?v=story-actions';
 import { element, floatHeart, wordsScene } from './scenes.js?v=article-labels';
@@ -151,37 +151,26 @@ function makeLabelActions(entry) {
   actions.setAttribute('aria-label', entry.name + ' 라벨');
   const status = element('span', 'label-status');
   status.setAttribute('role', 'status');
-  const definitions = [['PNG', 'PNG 저장'], ['', '라벨 인쇄']];
-  const controls = definitions.map(([symbol, label], index) => {
-    const control = element('button', 'primary', symbol);
-    control.type = 'button';
-    control.title = label;
-    control.setAttribute('aria-label', label);
-    if (index === 1) {
-      control.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7zM17 11h1"/></svg>';
+  const control = element('button', 'primary');
+  control.type = 'button';
+  control.title = '라벨 인쇄';
+  control.setAttribute('aria-label', '라벨 인쇄');
+  control.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7zM17 11h1"/></svg>';
+  control.addEventListener('click', async () => {
+    if (preparingLabel) return;
+    preparingLabel = true;
+    control.disabled = true;
+    status.textContent = '';
+    try {
+      await printLabel(actions.closest('.word-entry'));
+    } catch {
+      status.textContent = '라벨을 만들지 못했어요. 다시 시도해주세요.';
+    } finally {
+      preparingLabel = false;
+      control.disabled = false;
     }
-    control.addEventListener('click', async () => {
-      if (preparingLabel) return;
-      preparingLabel = true;
-      controls.forEach(button => { button.disabled = true; });
-      status.textContent = '';
-      try {
-        if (index === 0) {
-          const image = await makeLabel(entry);
-          if (actions.isConnected) downloadLabel(entry, image);
-        } else {
-          await printLabel(actions.closest('.word-entry'));
-        }
-      } catch {
-        status.textContent = '라벨을 만들지 못했어요. 다시 시도해주세요.';
-      } finally {
-        preparingLabel = false;
-        controls.forEach(button => { button.disabled = false; });
-      }
-    });
-    return control;
   });
-  actions.append(status, ...controls);
+  actions.append(status, control);
   return actions;
 }
 
