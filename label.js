@@ -1,0 +1,63 @@
+export async function makeLabel(entry) {
+  const image = new Image();
+  image.src = entry.image;
+  const font = '600 34px Pretendard, sans-serif';
+  await Promise.all([image.decode(), document.fonts.load(font, entry.name).catch(() => [])]);
+  const canvas = document.createElement('canvas');
+  canvas.width = 600;
+  canvas.height = 360;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, 600, 360);
+  const scale = Math.min(520 / image.naturalWidth, 232 / image.naturalHeight);
+  const width = image.naturalWidth * scale;
+  const height = image.naturalHeight * scale;
+  context.filter = 'grayscale(1)';
+  context.drawImage(image, (600 - width) / 2, 20 + (232 - height) / 2, width, height);
+  context.filter = 'none';
+  context.fillStyle = '#111';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.font = font;
+  if (context.measureText(entry.name).width <= 536) {
+    context.fillText(entry.name, 300, 300);
+  } else {
+    context.font = '600 27px Pretendard, sans-serif';
+    const letters = Array.from(entry.name);
+    const middle = Math.ceil(letters.length / 2);
+    const nearbySpace = letters.lastIndexOf(' ', middle);
+    const split = nearbySpace >= middle - 5 && nearbySpace > 0 ? nearbySpace : middle;
+    context.fillText(letters.slice(0, split).join('').trim(), 300, 282, 536);
+    context.fillText(letters.slice(split).join('').trim(), 300, 319, 536);
+  }
+  return canvas.toDataURL('image/png');
+}
+
+export function downloadLabel(entry, dataUrl) {
+  const link = document.createElement('a');
+  const name = entry.name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim();
+  link.href = dataUrl;
+  link.download = (name || 'Dear My') + '-라벨.png';
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
+export async function printLabel(dataUrl) {
+  const sheet = document.getElementById('print-label');
+  sheet.src = dataUrl;
+  await sheet.decode();
+  const cleanup = () => {
+    document.body.classList.remove('printing-label');
+    sheet.removeAttribute('src');
+  };
+  window.addEventListener('afterprint', cleanup, { once: true });
+  document.body.classList.add('printing-label');
+  try {
+    window.print();
+  } catch (error) {
+    window.removeEventListener('afterprint', cleanup);
+    cleanup();
+    throw error;
+  }
+}

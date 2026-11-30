@@ -1,4 +1,5 @@
 import { config } from './config.js';
+import { makeLabel, downloadLabel, printLabel } from './label.js?v=archive-label';
 import { makeCutout, prepareImageFile, toDataUrl } from './photo.js?v=heic-upload';
 import { loadEntries, saveEntry, canManageEntry, manageEntry, shared, invalidConfig } from './store.js?v=story-actions';
 import { element, floatHeart, wordsScene } from './scenes.js?v=story-actions';
@@ -22,6 +23,7 @@ const nextPage = get('next-page');
 const pageNumber = get('page-number');
 const storyDialog = get('story');
 const storyActions = get('story-actions');
+const storyToolbar = get('story-toolbar');
 const storyBody = get('story-body');
 const storyEdit = get('story-edit');
 const storyDelete = get('story-delete');
@@ -50,6 +52,7 @@ function showStoryView() {
   storyEdit.hidden = true;
   storyDelete.hidden = true;
   storyBody.hidden = false;
+  storyToolbar.hidden = false;
   storyActions.hidden = !canManageEntry(activeStory);
   storyStatus.textContent = '';
 }
@@ -70,12 +73,12 @@ editStoryButton.addEventListener('click', () => {
   fields.namedItem('name').value = activeStory.name;
   fields.namedItem('duration').value = activeStory.duration;
   fields.namedItem('story').value = activeStory.story;
-  storyBody.hidden = storyActions.hidden = true;
+  storyBody.hidden = storyToolbar.hidden = true;
   storyEdit.hidden = false;
   fields.namedItem('name').focus();
 });
 deleteStoryButton.addEventListener('click', () => {
-  storyActions.hidden = true;
+  storyToolbar.hidden = true;
   storyDelete.hidden = false;
   get('cancel-delete').focus();
 });
@@ -142,6 +145,26 @@ async function submitStoryChange(event, removeEntry) {
 }
 storyEdit.addEventListener('submit', event => submitStoryChange(event, false));
 storyDelete.addEventListener('submit', event => submitStoryChange(event, true));
+
+const printLabelButton = get('print-label-button');
+const downloadLabelButton = get('download-label-button');
+for (const button of [printLabelButton, downloadLabelButton]) {
+  button.addEventListener('click', async () => {
+    const entry = activeStory;
+    printLabelButton.disabled = downloadLabelButton.disabled = true;
+    storyStatus.textContent = '';
+    try {
+      const image = await makeLabel(entry);
+      if (!storyDialog.open || activeStory !== entry || storyToolbar.hidden) return;
+      if (button === printLabelButton) await printLabel(image);
+      else downloadLabel(entry, image);
+    } catch {
+      if (activeStory === entry) storyStatus.textContent = '라벨을 만들지 못했어요. 다시 시도해주세요.';
+    } finally {
+      printLabelButton.disabled = downloadLabelButton.disabled = false;
+    }
+  });
+}
 
 function render() {
   const entries = config.showExamples ? [...records, ...examples] : records;
