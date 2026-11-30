@@ -154,6 +154,7 @@ p, h1, h2, figure { margin: 0; }
   color: var(--button-green);
 }
 .record-action svg { width: 18px; height: 18px; }
+#edit-story svg { width: 15px; height: 15px; }
 .record-action:hover { background: #17583f12; }
 .delete-record { color: var(--muted); }
 .delete-record:hover, .delete-record:focus-visible { color: #762439; }
