@@ -229,11 +229,26 @@ dialog::backdrop { background: #0004; }
 dialog .bar { position: sticky; top: 0; z-index: 2; min-height: 47px; padding: 5px 20px; border-bottom: 1px solid var(--line); background: var(--white); }
 dialog .bar button { min-width: 34px; }
 .story-body { display: grid; grid-template-columns: minmax(100px, .8fr) 1fr; gap: 23px; align-items: center; padding: 24px; }
-.story-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 18px 7px 24px; }
-.label-actions, .record-actions { display: flex; align-items: center; }
-.label-actions { gap: 14px; color: var(--button-green); }
-.label-actions button { min-height: 44px; font-size: .82rem; }
-.label-actions button:focus-visible, .label-actions button:hover { text-decoration: underline; text-underline-offset: .22em; }
+.story-actions { display: flex; justify-content: flex-end; padding: 0 18px 7px; }
+.label-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  column-gap: 18px;
+  margin-top: 10px;
+  color: var(--button-green);
+}
+.label-actions button {
+  gap: .35em;
+  min-height: 44px;
+  font-size: clamp(.875rem, 1.5vw, 1.05rem);
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+.label-actions button:is(:focus-visible, :hover) { text-decoration: underline; text-underline-offset: .22em; }
+.label-status { font-size: .8125rem; color: var(--muted); }
+.label-status:empty { display: none; }
 .story-edit { display: grid; gap: 12px; padding: 20px 24px; }
 .story-edit label { display: block; font-size: .9rem; font-weight: 600; }
 .story-form-actions { display: flex; justify-content: flex-end; align-items: baseline; gap: 16px; }

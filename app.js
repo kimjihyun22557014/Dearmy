@@ -2,7 +2,7 @@ import { config } from './config.js';
 import { makeLabel, downloadLabel, printLabel } from './label.js?v=archive-label';
 import { makeCutout, prepareImageFile, toDataUrl } from './photo.js?v=heic-upload';
 import { loadEntries, saveEntry, canManageEntry, manageEntry, shared, invalidConfig } from './store.js?v=story-actions';
-import { element, floatHeart, wordsScene } from './scenes.js?v=story-actions';
+import { element, floatHeart, wordsScene } from './scenes.js?v=article-labels';
 
 const examples = [
   ['camera', '필름 카메라', '3년', '주말에 집을 나설 때 필름 카메라를 챙겨요. 같은 길도 한 장 남길 만한 장면이 있는지 천천히 보게 됐어요.'],
@@ -23,7 +23,6 @@ const nextPage = get('next-page');
 const pageNumber = get('page-number');
 const storyDialog = get('story');
 const storyActions = get('story-actions');
-const storyToolbar = get('story-toolbar');
 const storyBody = get('story-body');
 const storyEdit = get('story-edit');
 const storyDelete = get('story-delete');
@@ -52,7 +51,6 @@ function showStoryView() {
   storyEdit.hidden = true;
   storyDelete.hidden = true;
   storyBody.hidden = false;
-  storyToolbar.hidden = false;
   storyActions.hidden = !canManageEntry(activeStory);
   storyStatus.textContent = '';
 }
@@ -73,12 +71,12 @@ editStoryButton.addEventListener('click', () => {
   fields.namedItem('name').value = activeStory.name;
   fields.namedItem('duration').value = activeStory.duration;
   fields.namedItem('story').value = activeStory.story;
-  storyBody.hidden = storyToolbar.hidden = true;
+  storyBody.hidden = storyActions.hidden = true;
   storyEdit.hidden = false;
   fields.namedItem('name').focus();
 });
 deleteStoryButton.addEventListener('click', () => {
-  storyToolbar.hidden = true;
+  storyActions.hidden = true;
   storyDelete.hidden = false;
   get('cancel-delete').focus();
 });
@@ -146,24 +144,40 @@ async function submitStoryChange(event, removeEntry) {
 storyEdit.addEventListener('submit', event => submitStoryChange(event, false));
 storyDelete.addEventListener('submit', event => submitStoryChange(event, true));
 
-const printLabelButton = get('print-label-button');
-const downloadLabelButton = get('download-label-button');
-for (const button of [printLabelButton, downloadLabelButton]) {
-  button.addEventListener('click', async () => {
-    const entry = activeStory;
-    printLabelButton.disabled = downloadLabelButton.disabled = true;
-    storyStatus.textContent = '';
-    try {
-      const image = await makeLabel(entry);
-      if (!storyDialog.open || activeStory !== entry || storyToolbar.hidden) return;
-      if (button === printLabelButton) await printLabel(image);
-      else downloadLabel(entry, image);
-    } catch {
-      if (activeStory === entry) storyStatus.textContent = '라벨을 만들지 못했어요. 다시 시도해주세요.';
-    } finally {
-      printLabelButton.disabled = downloadLabelButton.disabled = false;
-    }
+let preparingLabel = false;
+function makeLabelActions(entry) {
+  const actions = element('div', 'label-actions');
+  actions.setAttribute('role', 'group');
+  actions.setAttribute('aria-label', entry.name + ' 라벨');
+  const status = element('span', 'label-status');
+  status.setAttribute('role', 'status');
+  const controls = [['🖼️', 'PNG 저장'], ['🖨️', '라벨 인쇄']].map(([symbol, label], index) => {
+    const control = element('button', 'primary');
+    control.type = 'button';
+    const icon = element('span', 'label-icon', symbol);
+    icon.setAttribute('aria-hidden', 'true');
+    control.append(icon, label);
+    control.addEventListener('click', async () => {
+      if (preparingLabel) return;
+      preparingLabel = true;
+      controls.forEach(button => { button.disabled = true; });
+      status.textContent = '';
+      try {
+        const image = await makeLabel(entry);
+        if (!actions.isConnected) return;
+        if (index === 0) downloadLabel(entry, image);
+        else await printLabel(image);
+      } catch {
+        status.textContent = '라벨을 만들지 못했어요. 다시 시도해주세요.';
+      } finally {
+        preparingLabel = false;
+        controls.forEach(button => { button.disabled = false; });
+      }
+    });
+    return control;
   });
+  actions.append(status, ...controls);
+  return actions;
 }
 
 function render() {
@@ -174,7 +188,7 @@ function render() {
 
   scene.replaceChildren();
   if (entries.length) {
-    wordsScene(scene, entries.slice(start, start + ENTRIES_PER_PAGE), openStory);
+    wordsScene(scene, entries.slice(start, start + ENTRIES_PER_PAGE), openStory, makeLabelActions);
   } else {
     scene.append(element('p', 'empty', '아직 등록된 물건이 없어요. 첫 물건을 올려보세요.'));
   }
