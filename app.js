@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { makeTapeLabels } from './label.js?v=tape-large';
+import { makeTapeLabels } from './label.js?v=tape-rows';
 import { makeCutout, prepareImageFile, toDataUrl } from './photo.js?v=heic-upload';
 import { loadEntries, saveEntry, canManageEntry, canEditEntry, verifyOperatorBrowser, manageEntry, shared, invalidConfig } from './store.js?v=operator-browser';
 import { element, floatHeart, wordsScene } from './scenes.js?v=article-labels';
@@ -167,19 +167,33 @@ function makeLabelActions(entry) {
   status.setAttribute('role', 'status');
   const control = element('button', 'primary');
   control.type = 'button';
-  control.title = '9mm 라벨 이미지 저장';
-  control.setAttribute('aria-label', '9mm 라벨 이미지 저장');
+  control.title = '라벨 인쇄 형식 선택';
+  control.setAttribute('aria-label', '라벨 인쇄 형식 선택');
   control.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7zM17 11h1"/></svg>';
-  control.addEventListener('click', async () => {
+  const choices = element('div', 'label-choices');
+  choices.hidden = true;
+  choices.setAttribute('role', 'group');
+  choices.setAttribute('aria-label', '라벨 줄 수');
+  control.setAttribute('aria-expanded', 'false');
+  control.addEventListener('click', () => {
     if (preparingLabel) return;
+    choices.hidden = !choices.hidden;
+    control.setAttribute('aria-expanded', String(!choices.hidden));
+    if (!choices.hidden) choices.firstElementChild.focus();
+  });
+
+  async function saveLabel(rows) {
+    if (preparingLabel) return;
+    choices.hidden = true;
+    control.setAttribute('aria-expanded', 'false');
     preparingLabel = true;
     control.disabled = true;
     for (const link of status.querySelectorAll('[data-label-download]')) URL.revokeObjectURL(link.href);
     status.textContent = '라벨을 만드는 중이에요.';
     try {
-      const labels = await makeTapeLabels(entry, actions.closest('.word-entry'));
+      const labels = await makeTapeLabels(entry, actions.closest('.word-entry'), rows);
       if (!actions.isConnected) return;
-      status.textContent = labels.length === 1 ? 'P-touch Editor에서 종횡비를 고정하고 이미지 너비를 맞춰주세요.' : '긴 글을 여러 장으로 나눴어요.';
+      status.textContent = labels.length === 1 ? '라벨 파일을 준비했어요.' : '긴 글을 여러 장으로 나눴어요.';
       const links = labels.map(({ blob, name, widthMM }, index) => {
         const caption = labels.length === 1 ? '다시 저장' : `${index + 1}번 저장`;
         const link = element('a', '', `${caption} (${widthMM}mm)`);
@@ -195,9 +209,24 @@ function makeLabelActions(entry) {
     } finally {
       preparingLabel = false;
       control.disabled = false;
+      if (actions.isConnected && document.activeElement === document.body) control.focus();
+    }
+  }
+
+  for (const [rows, caption] of [[1, '한 줄 크게'], [2, '두 줄 짧게']]) {
+    const choice = element('button', 'primary', caption);
+    choice.type = 'button';
+    choice.addEventListener('click', () => saveLabel(rows));
+    choices.append(choice);
+  }
+  choices.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      choices.hidden = true;
+      control.setAttribute('aria-expanded', 'false');
+      control.focus();
     }
   });
-  actions.append(status, control);
+  actions.append(status, choices, control);
   return actions;
 }
 

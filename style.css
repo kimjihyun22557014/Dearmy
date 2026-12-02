@@ -254,6 +254,7 @@ dialog .bar button { min-width: 34px; }
 }
 .label-actions svg { width: 1.2em; height: 1.2em; }
 .label-actions button:is(:focus-visible, :hover) { text-decoration: underline; text-underline-offset: .22em; }
+.label-choices:not([hidden]) { display: inline-flex; flex-wrap: wrap; gap: 12px; }
 .label-status { font-size: .8125rem; color: var(--muted); }
 .label-status:empty { display: none; }
 .story-edit { display: grid; gap: 12px; padding: 20px 24px; }
