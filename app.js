@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { printLabel } from './label.js?v=printer-only';
+import { makeTapeLabels } from './label.js?v=tape-9mm';
 import { makeCutout, prepareImageFile, toDataUrl } from './photo.js?v=heic-upload';
 import { loadEntries, saveEntry, canManageEntry, canEditEntry, verifyOperatorBrowser, manageEntry, shared, invalidConfig } from './store.js?v=operator-browser';
 import { element, floatHeart, wordsScene } from './scenes.js?v=article-labels';
@@ -167,16 +167,29 @@ function makeLabelActions(entry) {
   status.setAttribute('role', 'status');
   const control = element('button', 'primary');
   control.type = 'button';
-  control.title = '라벨 인쇄';
-  control.setAttribute('aria-label', '라벨 인쇄');
+  control.title = '9mm 라벨 이미지 저장';
+  control.setAttribute('aria-label', '9mm 라벨 이미지 저장');
   control.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7zM17 11h1"/></svg>';
   control.addEventListener('click', async () => {
     if (preparingLabel) return;
     preparingLabel = true;
     control.disabled = true;
-    status.textContent = '';
+    for (const link of status.querySelectorAll('[data-label-download]')) URL.revokeObjectURL(link.href);
+    status.textContent = '라벨을 만드는 중이에요.';
     try {
-      await printLabel(actions.closest('.word-entry'));
+      const labels = await makeTapeLabels(entry, actions.closest('.word-entry'));
+      status.textContent = labels.length === 1
+        ? '저장한 PNG를 P-touch Editor의 이미지 메뉴에서 열어주세요.'
+        : '긴 글을 여러 장으로 나눴어요. 각 PNG를 저장해서 P-touch Editor에서 열어주세요. ';
+      const downloads = labels.map(({ blob, name }, index) => {
+        const link = element('a', '', labels.length === 1 ? '다시 저장' : String(index + 1) + '번 저장');
+        link.download = name;
+        link.href = URL.createObjectURL(blob);
+        link.dataset.labelDownload = '';
+        status.append(' ', link);
+        return link;
+      });
+      if (downloads.length === 1) downloads[0].click();
     } catch {
       status.textContent = '라벨을 만들지 못했어요. 다시 시도해주세요.';
     } finally {
@@ -194,6 +207,7 @@ function render() {
   page = Math.min(Math.max(page, 1), totalPages);
   const start = (page - 1) * ENTRIES_PER_PAGE;
 
+  for (const link of scene.querySelectorAll('[data-label-download]')) URL.revokeObjectURL(link.href);
   scene.replaceChildren();
   if (entries.length) {
     wordsScene(scene, entries.slice(start, start + ENTRIES_PER_PAGE), openStory, makeLabelActions);
