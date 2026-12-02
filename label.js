@@ -1,33 +1,8 @@
-const dotsPerMeter = 7087; // 180 dpi
-const height = 48;
-const inset = 2;
-const photoWidth = 44;
-const textStart = 51;
-const longestLine = 2850;
-const font = '700 19px Pretendard, "Apple SD Gothic Neo", sans-serif';
-
-function wrap(context, text) {
-  const chars = [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(text)]
-    .map(({ segment }) => segment);
-  const maxWidth = Math.min(longestLine, Math.ceil(context.measureText(text).width / 2) + 20);
-  const lines = [];
-  let line = '';
-  for (const char of chars) {
-    if (line && context.measureText(line + char).width > maxWidth) {
-      const space = line.lastIndexOf(' ');
-      if (space > line.length * .8) {
-        lines.push(line.slice(0, space));
-        line = line.slice(space + 1);
-      } else {
-        lines.push(line);
-        line = '';
-      }
-    }
-    if (line || char !== ' ') line += char;
-  }
-  if (line) lines.push(line);
-  return lines;
-}
+const resolutionScale = 4;
+const dotsPerMeter = Math.round(180 * resolutionScale / 0.0254);
+const printHeight = 48; // Fit inside the 50 printable dots on 9 mm TZe tape.
+const padding = 1;
+const graphemes = new Intl.Segmenter('ko', { granularity: 'grapheme' });
 
 // Browsers encode canvas PNGs at 96 dpi. Include the tape printer's
 // resolution so apps that read PNG density can place the image at print size.
@@ -57,48 +32,76 @@ async function setPrintResolution(blob) {
   return new Blob(chunks, { type: 'image/png' });
 }
 
-async function renderPart(lines, photo) {
+function drawText(context, element, origin) {
+  const style = getComputedStyle(element);
+  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  context.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
+  context.fillStyle = style.color;
+  context.textBaseline = 'alphabetic';
+  const range = document.createRange();
+
+  for (const node of element.childNodes) {
+    if (node.nodeType !== Node.TEXT_NODE || !node.data) continue;
+    range.setStart(node, 0);
+    let run;
+    const drawRun = () => {
+      if (!run) return;
+      const text = node.data.slice(run.start, run.end).replace(/[\t\n\r\f ]+/g, ' ');
+      const { fontBoundingBoxAscent, fontBoundingBoxDescent } = context.measureText(text);
+      const baseline = run.box.top + (run.box.height + fontBoundingBoxAscent - fontBoundingBoxDescent) / 2;
+      context.fillText(text, run.box.left - origin.left, baseline - origin.top);
+    };
+
+    for (const { segment, index } of graphemes.segment(node.data)) {
+      range.setStart(node, index);
+      range.setEnd(node, index + segment.length);
+      const box = range.getBoundingClientRect();
+      if (!box.width) continue;
+      if (run && Math.abs(run.box.top - box.top) > .5) {
+        drawRun();
+        run = undefined;
+      }
+      if (!run) run = { start: index, box };
+      run.end = index + segment.length;
+    }
+    drawRun();
+  }
+}
+
+export async function makeTapeLabel(entry, article) {
+  const heading = article.querySelector('h3');
+  const story = article.querySelector('p');
+  const photo = story.querySelector('.inline-object img');
+  photo.loading = 'eager';
+  await Promise.all([photo.decode(), document.fonts.ready]);
+
+  const origin = heading.getBoundingClientRect();
+  const storyBox = story.getBoundingClientRect();
+  const sourceHeight = storyBox.bottom - origin.top;
+  const sourceWidth = Math.max(origin.right, storyBox.right) - origin.left;
+  const scale = (printHeight - 2 * padding) * resolutionScale / sourceHeight;
   const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(sourceWidth * scale + 2 * padding * resolutionScale);
+  canvas.height = printHeight * resolutionScale;
+
   const context = canvas.getContext('2d');
-  context.font = font;
-  const width = Math.max(...lines.map(line => context.measureText(line).width));
-  canvas.width = Math.max(175, Math.ceil(textStart + width + 8));
-  canvas.height = height;
   context.fillStyle = '#fff';
-  context.fillRect(0, 0, canvas.width, height);
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.translate(padding * resolutionScale, padding * resolutionScale);
+  context.scale(scale, scale);
+  drawText(context, heading, origin);
+  drawText(context, story, origin);
 
-  const scale = Math.min(photoWidth / photo.naturalWidth, (height - 2 * inset) / photo.naturalHeight);
-  const w = photo.naturalWidth * scale;
-  const h = photo.naturalHeight * scale;
-  context.filter = 'grayscale(100%) contrast(115%)';
-  context.drawImage(photo, inset + (photoWidth - w) / 2, (height - h) / 2, w, h);
-  context.filter = 'none';
+  const imageBox = photo.getBoundingClientRect();
+  const imageScale = Math.min(imageBox.width / photo.naturalWidth, imageBox.height / photo.naturalHeight);
+  const w = photo.naturalWidth * imageScale;
+  const h = photo.naturalHeight * imageScale;
+  context.drawImage(photo, imageBox.left - origin.left + (imageBox.width - w) / 2,
+    imageBox.top - origin.top + (imageBox.height - h) / 2, w, h);
 
-  context.fillStyle = '#000';
-  context.font = font;
-  context.textBaseline = 'middle';
-  lines.forEach((line, index) => context.fillText(line, textStart, lines.length === 1 ? 24 : 13 + index * 22));
   const blob = await new Promise((resolve, reject) => {
     canvas.toBlob(result => result ? resolve(result) : reject(new Error('PNG export failed')), 'image/png');
   });
-  return setPrintResolution(blob);
-}
-
-export async function makeTapeLabels(entry, article) {
-  const photo = article.querySelector('.inline-object img');
-  const labelText = [entry.name + ' · ' + entry.duration, entry.story].join('  /  ').replace(/\s+/g, ' ').trim();
-  await Promise.all([photo.decode(), document.fonts.load(font, labelText)]);
-  const context = document.createElement('canvas').getContext('2d');
-  context.font = font;
-  const lines = wrap(context, labelText);
   const base = ('DearMy-' + entry.name).replace(/[\\/:*?"<>|\p{Cc}]/gu, '-').slice(0, 90);
-  const labels = [];
-  for (let i = 0; i < lines.length; i += 2) {
-    const suffix = lines.length > 2 ? '-' + (i / 2 + 1) : '';
-    labels.push({
-      blob: await renderPart(lines.slice(i, i + 2), photo),
-      name: base + '-9mm' + suffix + '.png',
-    });
-  }
-  return labels;
+  return { blob: await setPrintResolution(blob), name: base + '-9mm.png' };
 }

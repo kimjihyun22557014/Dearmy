@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { makeTapeLabels } from './label.js?v=tape-9mm';
+import { makeTapeLabel } from './label.js?v=tape-layout';
 import { makeCutout, prepareImageFile, toDataUrl } from './photo.js?v=heic-upload';
 import { loadEntries, saveEntry, canManageEntry, canEditEntry, verifyOperatorBrowser, manageEntry, shared, invalidConfig } from './store.js?v=operator-browser';
 import { element, floatHeart, wordsScene } from './scenes.js?v=article-labels';
@@ -177,19 +177,15 @@ function makeLabelActions(entry) {
     for (const link of status.querySelectorAll('[data-label-download]')) URL.revokeObjectURL(link.href);
     status.textContent = '라벨을 만드는 중이에요.';
     try {
-      const labels = await makeTapeLabels(entry, actions.closest('.word-entry'));
-      status.textContent = labels.length === 1
-        ? '저장한 PNG를 P-touch Editor의 이미지 메뉴에서 열어주세요.'
-        : '긴 글을 여러 장으로 나눴어요. 각 PNG를 저장해서 P-touch Editor에서 열어주세요. ';
-      const downloads = labels.map(({ blob, name }, index) => {
-        const link = element('a', '', labels.length === 1 ? '다시 저장' : String(index + 1) + '번 저장');
-        link.download = name;
-        link.href = URL.createObjectURL(blob);
-        link.dataset.labelDownload = '';
-        status.append(' ', link);
-        return link;
-      });
-      if (downloads.length === 1) downloads[0].click();
+      const { blob, name } = await makeTapeLabel(entry, actions.closest('.word-entry'));
+      if (!actions.isConnected) return;
+      status.textContent = '저장한 PNG를 P-touch Editor의 이미지 메뉴에서 열어주세요. ';
+      const link = element('a', '', '다시 저장');
+      link.download = name;
+      link.href = URL.createObjectURL(blob);
+      link.dataset.labelDownload = '';
+      status.append(link);
+      link.click();
     } catch {
       status.textContent = '라벨을 만들지 못했어요. 다시 시도해주세요.';
     } finally {
