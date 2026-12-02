@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { makeTapeLabel } from './label.js?v=tape-layout';
+import { makeTapeLabel } from './label.js?v=tape-clear';
 import { makeCutout, prepareImageFile, toDataUrl } from './photo.js?v=heic-upload';
 import { loadEntries, saveEntry, canManageEntry, canEditEntry, verifyOperatorBrowser, manageEntry, shared, invalidConfig } from './store.js?v=operator-browser';
 import { element, floatHeart, wordsScene } from './scenes.js?v=article-labels';

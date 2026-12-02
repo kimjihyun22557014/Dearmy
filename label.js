@@ -1,4 +1,4 @@
-const resolutionScale = 4;
+const resolutionScale = 8;
 const dotsPerMeter = Math.round(180 * resolutionScale / 0.0254);
 const printHeight = 48; // Fit inside the 50 printable dots on 9 mm TZe tape.
 const padding = 1;
@@ -69,19 +69,15 @@ function drawText(context, element, origin) {
 }
 
 export async function makeTapeLabel(entry, article) {
-  const heading = article.querySelector('h3');
   const story = article.querySelector('p');
   const photo = story.querySelector('.inline-object img');
   photo.loading = 'eager';
   await Promise.all([photo.decode(), document.fonts.ready]);
 
-  const origin = heading.getBoundingClientRect();
-  const storyBox = story.getBoundingClientRect();
-  const sourceHeight = storyBox.bottom - origin.top;
-  const sourceWidth = Math.max(origin.right, storyBox.right) - origin.left;
-  const scale = (printHeight - 2 * padding) * resolutionScale / sourceHeight;
+  const origin = story.getBoundingClientRect();
+  const scale = (printHeight - 2 * padding) * resolutionScale / origin.height;
   const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil(sourceWidth * scale + 2 * padding * resolutionScale);
+  canvas.width = Math.ceil(origin.width * scale + 2 * padding * resolutionScale);
   canvas.height = printHeight * resolutionScale;
 
   const context = canvas.getContext('2d');
@@ -89,13 +85,13 @@ export async function makeTapeLabel(entry, article) {
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.translate(padding * resolutionScale, padding * resolutionScale);
   context.scale(scale, scale);
-  drawText(context, heading, origin);
   drawText(context, story, origin);
 
   const imageBox = photo.getBoundingClientRect();
   const imageScale = Math.min(imageBox.width / photo.naturalWidth, imageBox.height / photo.naturalHeight);
   const w = photo.naturalWidth * imageScale;
   const h = photo.naturalHeight * imageScale;
+  context.imageSmoothingQuality = 'high';
   context.drawImage(photo, imageBox.left - origin.left + (imageBox.width - w) / 2,
     imageBox.top - origin.top + (imageBox.height - h) / 2, w, h);
 
